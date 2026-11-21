@@ -645,9 +645,23 @@ class ContainerMainViewModel(
      *  4. 若系统总线未运行且容器内有 dbus-daemon，则拉起系统总线，
      *     并等待总线套接字就绪（最多约 3 秒）再启动 systema，
      *     避免 systema 抢在总线之前启动而无法注册服务；
-     *  5. 后台启动 systema-sysi（日志写入 /var/log/systema.log）——它会
+     *  5. 部署 D-Bus 策略 drop-in（/etc/dbus-1/system.d/99-systema-tiny.conf）
+     *     并 SIGHUP 重载 dbus-daemon：Debian 原版
+     *     org.freedesktop.systemd1.conf 只允许 user="root" 认领
+     *     org.freedesktop.systemd1，而 proot 下所有进程的内核 uid 都是
+     *     安卓应用的 uid（假 root 只骗过文件权限检查，SO_PEERCRED 照实
+     *     相报），systema-sysw 的 RequestName 会被策略拒绝（AccessDenied），
+     *     systemd1 始终无人认领，systemctl 就会走 D-Bus activation 并在
+     *     proot 下因 setuid 助手失效而报
+     *     "The permission of the setuid helper is not correct"。
+     *     drop-in 以 context="default" 放行该名字的 own/send/receive，
+     *     SIGHUP 让 dbus-daemon 重读策略（man dbus-daemon：策略变更
+     *     随 SIGHUP 生效）；每次启动幂等重写，卸载 systema 不会回滚，
+     *     属实验性功能已知权衡；
+     *  6. 后台启动 systema-sysi（日志写入 /var/log/systema.log）——它会
      *     拉起控制面 systema-sysa 并创建 /run/systema/control.socket；
-     *  6. 额外显式启动 systema-sysw.systemd（在总线上认领
+     *  7. 等待 control.socket 就绪（最多约 20 秒，sysa 需串行拉起多个
+     *     worker），再显式启动 systema-sysw.systemd（在总线上认领
      *     org.freedesktop.systemd1 并响应 systemctl 的 D-Bus 桥接进程）。
      *     实测 sysi 只会按需拉起 worker（且开机时可能因 notify 竞态停住），
      *     不显式启动它 systemctl 就会因 systemd1 无人认领而走 D-Bus
@@ -662,16 +676,31 @@ class ContainerMainViewModel(
         "[ -z \"\$sw\" ] && [ -x /usr/local/bin/systema-sysw.systemd ] && sw=/usr/local/bin/systema-sysw.systemd",
         "[ -z \"\$sw\" ] && [ -x /usr/bin/systema-sysw.systemd ] && sw=/usr/bin/systema-sysw.systemd",
         "if [ -n \"\$sa\" ]; then " +
-            "mkdir -p /run/systemd/system /run/dbus /run/systema /var/log/systema; " +
+            "mkdir -p /run/systemd/system /run/dbus /run/systema /var/log/systema /etc/dbus-1/system.d; " +
             "[ -s /etc/machine-id ] || { dbus-uuidgen --ensure >/dev/null 2>&1; " +
             "[ -s /var/lib/dbus/machine-id ] && cat /var/lib/dbus/machine-id >/etc/machine-id; } 2>/dev/null || true; " +
             "if command -v dbus-daemon >/dev/null 2>&1 && [ ! -S /run/dbus/system_bus_socket ]; then " +
             "(dbus-daemon --system --fork >/dev/null 2>&1 || true); fi; " +
             "i=0; while [ ! -S /run/dbus/system_bus_socket ] && [ \$i -lt 10 ]; do sleep 0.3; i=\$((i+1)); done; " +
-            "[ -S /run/dbus/system_bus_socket ] || echo \"[tiny] warning: system bus unavailable, systema may not work\"; " +
+            "if [ -S /run/dbus/system_bus_socket ]; then " +
+            "printf '%s\\n' " +
+            "'<busconfig>' " +
+            "'  <policy context=\"default\">' " +
+            "'    <allow own=\"org.freedesktop.systemd1\"/>' " +
+            "'    <allow send_destination=\"org.freedesktop.systemd1\"/>' " +
+            "'    <allow receive_sender=\"org.freedesktop.systemd1\"/>' " +
+            "'  </policy>' " +
+            "'</busconfig>' >/etc/dbus-1/system.d/99-systema-tiny.conf; " +
+            "dpid=\$(cat /run/dbus/pid 2>/dev/null); " +
+            "[ -n \"\$dpid\" ] && kill -HUP \"\$dpid\" 2>/dev/null || " +
+            "pkill -HUP -x dbus-daemon 2>/dev/null || true; " +
+            "else echo \"[tiny] warning: system bus unavailable, systema may not work\"; fi; " +
             "nohup \"\$sa\" >/var/log/systema.log 2>&1 & " +
             "echo \"[tiny] systema started: \$sa\"; " +
-            "if [ -n \"\$sw\" ]; then sleep 1; nohup \"\$sw\" >>/var/log/systema.log 2>&1 & " +
+            "if [ -n \"\$sw\" ]; then " +
+            "j=0; while [ ! -S /run/systema/control.socket ] && [ \$j -lt 40 ]; do sleep 0.5; j=\$((j+1)); done; " +
+            "[ -S /run/systema/control.socket ] || echo \"[tiny] warning: systema control socket not ready yet\"; " +
+            "nohup \"\$sw\" >>/var/log/systema.log 2>&1 & " +
             "echo \"[tiny] systema systemd1 bridge started: \$sw\"; " +
             "else echo \"[tiny] warning: systema-sysw.systemd not found, systemctl will not work\"; fi; " +
             "else echo \"[tiny] systema-sysi not found; install systema first (experimental feature)\"; fi"
