@@ -25,6 +25,9 @@ Install Tiny Container and instantly get a Linux computer — run PC software ri
 
 ![Preview image](doc/tc4.png)
 
+> [!CAUTION]
+> **Signing key notice (first APK release):** Earlier Actions test artifacts used a shared signing key that carries a risk of exposure; there is currently no known evidence of an actual leak. No APK had previously been published in GitHub Releases; this APK uses a key dedicated to this project. If you installed an older Actions APK, Android will not allow this APK to update it. Back up any data you need, uninstall the old build, then install this one. If you do not want to uninstall, you may try the signature-verification patch in [LSPosed CorePatch N](https://github.com/LSPosed/CorePatch/releases) on a compatible device. Compatibility is not guaranteed. CI test builds use a separate `.ci` application ID and CI signing key.
+
 </div>
 
 ## Introduction

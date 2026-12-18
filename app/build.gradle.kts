@@ -39,8 +39,8 @@ android {
         applicationId = "com.fct.tc4"
         minSdk = 28
         targetSdk = 37
-        versionCode = 4
-        versionName = "4.2.3-fork-1"
+        versionCode = 5
+        versionName = "4.2.3-fork-2+sig"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters.add("arm64-v8a")
@@ -68,6 +68,13 @@ android {
             if (keystoreProperties.isNotEmpty()) {
                 signingConfig = signingConfigs.getByName("release")
             }
+        }
+        create("ci") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".ci"
+            versionNameSuffix = "-ci"
+            matchingFallbacks += listOf("release")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     buildFeatures {

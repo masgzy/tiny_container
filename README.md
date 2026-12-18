@@ -25,6 +25,9 @@
 
 ![预览图](doc/tc4.png)
 
+> [!CAUTION]
+> **签名密钥说明（首次 APK Release）**：此前 Actions 测试构件使用过共享签名密钥，该密钥存在泄露风险；目前没有已知的实际泄露事件。GitHub Releases 之前没有发布 APK；本次 APK 使用本项目独立签名。若你安装过旧 Actions APK，新 APK 不能直接覆盖旧包，请备份数据、卸载旧版后安装。若不想卸载，可在兼容设备上尝试 [LSPosed CorePatch N](https://github.com/LSPosed/CorePatch/releases) 的签名校验补丁；需要相应系统支持，项目未保证所有设备都可用。CI 测试包使用 `.ci` 独立包名和独立 CI 签名。
+
 </div>
 
 ## 简介
