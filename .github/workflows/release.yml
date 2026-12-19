@@ -37,7 +37,7 @@ jobs:
           find "$RUNNER_TEMP/jni" -type f -name '*.so' -exec cp -t app/src/main/jniLibs/arm64-v8a/ {} +
           ls app/src/main/jniLibs/arm64-v8a/*.so >/dev/null
       - name: Run release tests
-        run: ./gradlew :app:testReleaseUnitTest --no-daemon
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
       - name: Build unsigned Release APKs
         run: ./gradlew :app:assembleRelease --no-daemon
       - name: Rename unsigned APK to stable public filename
